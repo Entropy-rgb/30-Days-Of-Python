@@ -2,6 +2,7 @@ import argparse
 import os
 import sys
 import json
+import subprocess
 
 from openai import OpenAI
 
@@ -23,11 +24,19 @@ def write(tool_call):
         f.write(content)
     return f"Successfully wrote {file_path}"
 
+def bash(tool_call):
+    args_dict = json.loads(tool_call.function.arguments)
+    command = args_dict['command']
+    output = subprocess.run(command,capture_output=True,text=True, shell=True)
+    return output.stdout + output.stderr
+
 def execute_tool(tool_call):
     if tool_call.function.name == "Read":
         return read(tool_call)
     elif tool_call.function.name == "Write":
         return write(tool_call)
+    elif tool_call.function.name == "Bash":
+        return bash(tool_call)
 
 def main():
     p = argparse.ArgumentParser()
@@ -80,10 +89,24 @@ def main():
                       }
                     }
                   }
-                }
-
-            ]
-        )
+                },{
+                      "type": "function",
+                      "function": {
+                        "name": "Bash",
+                        "description": "Execute a shell command",
+                        "parameters": {
+                          "type": "object",
+                          "required": ["command"],
+                          "properties": {
+                            "command": {
+                              "type": "string",
+                              "description": "The command to execute"
+                            }
+                          }
+                        }
+                      }
+                    }
+                    ])
         messages.append(chat.choices[0].message)
         if not chat.choices or len(chat.choices) == 0:
             raise RuntimeError("no choices in response")
