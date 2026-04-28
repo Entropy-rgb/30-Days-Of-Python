@@ -25,11 +25,11 @@ def main():
         raise RuntimeError("OPENROUTER_API_KEY is not set")
 
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
-    messages = []
+    messages = [{"role": "user", "content": args.p}]
     while True:
         chat = client.chat.completions.create(
             model="anthropic/claude-haiku-4.5",
-            messages=[{"role": "user", "content": args.p}],
+            messages=messages,
             tools=[{
                 "type": "function",
                 "function": {
@@ -52,19 +52,20 @@ def main():
         messages.append(chat.choices[0].message)
         if not chat.choices or len(chat.choices) == 0:
             raise RuntimeError("no choices in response")
-        for chosen in chat.choices:
-            if chosen.message.tool_calls:
-                for tool_call in chosen.message.tool_calls:
-                    result = execute_tool(tool_call)
-                    messages.append({
-                        role: "tool",
-                        tool_call_id: tool_call.id,
-                        content: result
-                    })
-            else:
-                # raise RuntimeError("no tool calls in response")
-                print(chat.choices[0].message.content)
-                break
+        
+        
+        if not chat.choices[0].message.tool_calls:
+            # raise RuntimeError("no tool calls in response")
+            print(chat.choices[0].message.content)
+            break
+        else:
+            for tool_call in chat.choices[0].message.tool_calls:
+                result = execute_tool(tool_call)
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": result
+                })
     # You can use print statements as follows for debugging, they'll be visible when running tests.
     # print("Logs from your program will appear here!", file=sys.stderr)
 
